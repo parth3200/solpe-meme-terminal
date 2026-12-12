@@ -1,0 +1,40 @@
+{
+  "name": "solpe-meme-terminal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-friction Solana meme coin trading web app for India with UPI on/off-ramp, Privy embedded wallets, Jupiter Ultra gasless swaps, and automated 1% VDA TDS compliance.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@privy-io/react-auth": "^3.53.1",
+    "@solana-program/memo": "^0.14.1",
+    "@solana-program/system": "^0.14.1",
+    "@solana-program/token": "^0.16.1",
+    "@solana/kit": "^8.6.0",
+    "@solana/web3.js": "^1.98.4",
+    "@supabase/supabase-js": "^2.120.0",
+    "framer-motion": "^12.23.24",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.0"
+  }
+}

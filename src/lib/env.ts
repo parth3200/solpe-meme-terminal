@@ -1,0 +1,72 @@
+export const serverEnv = {
+  appUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  appName: process.env.NEXT_PUBLIC_APP_NAME || "SolPe",
+  usdToInrRate: Number(process.env.NEXT_PUBLIC_USD_TO_INR_RATE || "86.50") || 86.5,
+
+  // Fail-closed compliance gate: live INR/UPI rails and mainnet execution stay
+  // disabled unless BOTH SANDBOX_ONLY=false and NEXT_PUBLIC_SANDBOX_ONLY=false.
+  sandboxOnly:
+    process.env.SANDBOX_ONLY !== "false" ||
+    process.env.NEXT_PUBLIC_SANDBOX_ONLY !== "false",
+
+  privyAppId: process.env.NEXT_PUBLIC_PRIVY_APP_ID || "",
+  privyAppSecret: process.env.PRIVY_APP_SECRET || "",
+
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+
+  jupiterApiKey: process.env.JUPITER_API_KEY || "",
+  jupiterUltraBaseUrl:
+    process.env.JUPITER_ULTRA_BASE_URL || "https://api.jup.ag/ultra/v1",
+  jupiterReferralAccount: process.env.JUPITER_REFERRAL_ACCOUNT || "",
+  jupiterReferralFeeBps:
+    Number(process.env.JUPITER_REFERRAL_FEE_BPS || "50") || 50,
+
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || "",
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || "",
+  razorpayWebhookSecret:
+    process.env.RAZORPAY_WEBHOOK_SECRET || "solpe_sandbox_webhook_secret",
+  merchantUpiVpa: process.env.NEXT_PUBLIC_MERCHANT_UPI_VPA || "solpe@icici",
+  merchantName: process.env.NEXT_PUBLIC_MERCHANT_NAME || "SolPe VDA Escrow",
+
+  heliusRpcUrl: process.env.HELIUS_RPC_URL || "",
+  birdeyeApiKey: process.env.BIRDEYE_API_KEY || "",
+  dexScreenerApiUrl:
+    process.env.DEXSCREENER_API_URL || "https://api.dexscreener.com",
+
+  panHashSalt:
+    process.env.PAN_HASH_SALT || "solpe-dev-pan-salt-change-in-production",
+  platformFeeBps: Number(process.env.PLATFORM_FEE_BPS || "50") || 50,
+  tdsRateBps: Number(process.env.TDS_RATE_BPS || "100") || 100,
+};
+
+export function isLiveMoneyEnabled(): boolean {
+  return (
+    process.env.SANDBOX_ONLY === "false" &&
+    process.env.NEXT_PUBLIC_SANDBOX_ONLY === "false"
+  );
+}
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    serverEnv.supabaseUrl &&
+      serverEnv.supabaseServiceRoleKey &&
+      serverEnv.supabaseUrl.startsWith("http")
+  );
+}
+
+export function isRazorpayConfigured(): boolean {
+  if (!isLiveMoneyEnabled()) {
+    return false;
+  }
+  return Boolean(serverEnv.razorpayKeyId && serverEnv.razorpayKeySecret);
+}
+
+export function isJupiterConfigured(): boolean {
+  return Boolean(serverEnv.jupiterApiKey);
+}
+
+export function isPrivyConfigured(): boolean {
+  return Boolean(serverEnv.privyAppId);
+}
