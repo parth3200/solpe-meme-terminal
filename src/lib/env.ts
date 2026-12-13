@@ -41,6 +41,23 @@ export const serverEnv = {
   tdsRateBps: Number(process.env.TDS_RATE_BPS || "100") || 100,
 };
 
+export function isRealConfigValue(value: string | undefined): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (
+    trimmed.startsWith("your_") ||
+    trimmed.startsWith("rzp_test_your_") ||
+    trimmed.startsWith("replace-with-") ||
+    trimmed.includes("your-project.supabase.co") ||
+    trimmed.endsWith("api-key=") ||
+    trimmed.includes("your_helius_api_key")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isLiveMoneyEnabled(): boolean {
   return (
     process.env.SANDBOX_ONLY === "false" &&
@@ -50,8 +67,8 @@ export function isLiveMoneyEnabled(): boolean {
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
-    serverEnv.supabaseUrl &&
-      serverEnv.supabaseServiceRoleKey &&
+    isRealConfigValue(serverEnv.supabaseUrl) &&
+      isRealConfigValue(serverEnv.supabaseServiceRoleKey) &&
       serverEnv.supabaseUrl.startsWith("http")
   );
 }
@@ -60,13 +77,16 @@ export function isRazorpayConfigured(): boolean {
   if (!isLiveMoneyEnabled()) {
     return false;
   }
-  return Boolean(serverEnv.razorpayKeyId && serverEnv.razorpayKeySecret);
+  return Boolean(
+    isRealConfigValue(serverEnv.razorpayKeyId) &&
+      isRealConfigValue(serverEnv.razorpayKeySecret)
+  );
 }
 
 export function isJupiterConfigured(): boolean {
-  return Boolean(serverEnv.jupiterApiKey);
+  return isRealConfigValue(serverEnv.jupiterApiKey);
 }
 
 export function isPrivyConfigured(): boolean {
-  return Boolean(serverEnv.privyAppId);
+  return isRealConfigValue(serverEnv.privyAppId);
 }

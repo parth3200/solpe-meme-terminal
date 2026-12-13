@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to execute Solana swap";
-    const status = message.includes("Insufficient INR balance") ? 400 : 500;
+    const status = message.includes("Insufficient") ? 400 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

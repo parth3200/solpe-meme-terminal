@@ -53,6 +53,99 @@ describe("UPI Webhook Signature Verification & Idempotency", () => {
 
     const res = await webhookPost(req);
     expect(res.status).toBe(401);
+
+    const missingSigReq = new NextRequest("http://localhost:3000/api/webhooks/upi", {
+      method: "POST",
+      body: payload,
+      headers: {
+        "content-type": "application/json",
+      },
+    });
+    const missingSigRes = await webhookPost(missingSigReq);
+    expect(missingSigRes.status).toBe(401);
+  });
+
+  it("ignores non-capture events (e.g. payment.authorized) without crediting balance", async () => {
+    const user = await ensureUser({
+      privyDid: "did:privy:test_ignored_evt",
+      walletAddress: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+    });
+    const initialBalance = await getUserInrBalance(user.id);
+
+    const payload = JSON.stringify({
+      event: "payment.authorized",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_auth_only_1",
+            order_id: "order_auth_only_1",
+            amount: 300000,
+            currency: "INR",
+            notes: { user_id: user.id },
+          },
+        },
+      },
+    });
+    const sig = signWebhookPayload(payload, serverEnv.razorpayWebhookSecret);
+    const res = await webhookPost(
+      new NextRequest("http://localhost:3000/api/webhooks/upi", {
+        method: "POST",
+        body: payload,
+        headers: {
+          "content-type": "application/json",
+          "x-razorpay-signature": sig,
+        },
+      })
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.ignored).toBe(true);
+    expect(await getUserInrBalance(user.id)).toBe(initialBalance);
+  });
+
+  it("credits INR wallet once under concurrent duplicate webhook deliveries", async () => {
+    const user = await ensureUser({
+      privyDid: "did:privy:test_concurrent_upi",
+      walletAddress: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+    });
+    const initialBalance = await getUserInrBalance(user.id);
+
+    const payload = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_concurrent_777",
+            order_id: "order_concurrent_777",
+            amount: 150000, // ₹1,500.00
+            currency: "INR",
+            method: "upi",
+            notes: { user_id: user.id },
+          },
+        },
+      },
+    });
+    const sig = signWebhookPayload(payload, serverEnv.razorpayWebhookSecret);
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        webhookPost(
+          new NextRequest("http://localhost:3000/api/webhooks/upi", {
+            method: "POST",
+            body: payload,
+            headers: {
+              "content-type": "application/json",
+              "x-razorpay-signature": sig,
+            },
+          })
+        )
+      )
+    );
+
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    const payloads = await Promise.all(results.map((r) => r.json()));
+    expect(payloads.filter((p) => p.idempotentReplay === false)).toHaveLength(1);
+    expect(await getUserInrBalance(user.id)).toBe(initialBalance + 1500);
   });
 
   it("credits INR wallet once and prevents double-credit on webhook replay", async () => {
@@ -106,6 +199,40 @@ describe("UPI Webhook Signature Verification & Idempotency", () => {
     const secondJson = await secondRes.json();
     expect(secondJson.idempotentReplay).toBe(true);
     expect(secondJson.newBalanceInr).toBe(initialBalance + 2500);
+
+    // Replay same Razorpay payment_id without order_id
+    const noOrderPayload = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_live_991",
+            amount: 250000,
+            currency: "INR",
+            method: "upi",
+            notes: { user_id: user.id },
+          },
+        },
+      },
+    });
+    const noOrderSig = signWebhookPayload(
+      noOrderPayload,
+      serverEnv.razorpayWebhookSecret
+    );
+    const thirdRes = await webhookPost(
+      new NextRequest("http://localhost:3000/api/webhooks/upi", {
+        method: "POST",
+        body: noOrderPayload,
+        headers: {
+          "content-type": "application/json",
+          "x-razorpay-signature": noOrderSig,
+        },
+      })
+    );
+    expect(thirdRes.status).toBe(200);
+    const thirdJson = await thirdRes.json();
+    expect(thirdJson.idempotentReplay).toBe(true);
+    expect(thirdJson.newBalanceInr).toBe(initialBalance + 2500);
   });
 
   it("rejects partial payment amount mismatches and marks payment.failed rows", async () => {

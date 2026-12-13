@@ -48,6 +48,9 @@ create index if not exists idx_inr_ledger_user_created on public.inr_ledger (use
 create unique index if not exists idx_inr_ledger_gateway_ref_unique
   on public.inr_ledger (gateway_ref_id)
   where gateway_ref_id is not null;
+create unique index if not exists idx_inr_ledger_payment_id_unique
+  on public.inr_ledger ((metadata ->> 'paymentId'))
+  where metadata ? 'paymentId' and coalesce(metadata ->> 'paymentId', '') <> '';
 
 -- ----------------------------------------------------------------------------
 -- 3. Solana Trades & Automated 1% Indian VDA TDS Ledger (Section 194S)
@@ -150,17 +153,22 @@ as $$
 declare
   v_row public.inr_ledger;
   v_rounded_inr numeric(14, 2) := round(p_amount_inr, 2);
+  v_payment_id text := nullif(coalesce(p_metadata ->> 'paymentId', ''), '');
 begin
   if v_rounded_inr <= 0 then
     raise exception 'Deposit amount must be positive';
   end if;
 
-  -- Serialize concurrent webhooks for the same gateway_ref_id
+  -- Serialize concurrent webhooks for the same gateway_ref_id or paymentId
   perform pg_advisory_xact_lock(hashtext(p_gateway_ref_id));
+  if v_payment_id is not null then
+    perform pg_advisory_xact_lock(hashtext(v_payment_id));
+  end if;
 
   select * into v_row
   from public.inr_ledger
   where gateway_ref_id = p_gateway_ref_id
+     or (v_payment_id is not null and metadata ->> 'paymentId' = v_payment_id)
   limit 1;
 
   if found then

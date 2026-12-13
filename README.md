@@ -1,6 +1,44 @@
 # SolPe — Instant Solana Meme Coin Trading in ₹ INR via UPI
 
-**SolPe** combines the 1-tap social trading UX of **Fomo**, live **Pump.fun** graduate discovery, and **DexScreener** telemetry with **UPI INR deposits/withdrawals**, seedless **Privy Solana Embedded Wallets**, **Jupiter Ultra** gasless swaps, and automated **1% Indian VDA TDS compliance (Section 194S)**.
+[![Live Demo Sandbox](https://img.shields.io/badge/Demo-Interactive_Sandbox-a3e635?style=for-the-badge&logo=solana&logoColor=000000)](http://localhost:3000)
+[![Built for India Web3](https://img.shields.io/badge/Built_for-India_Web3-f59e0b?style=for-the-badge)](https://solana.com)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-10b981?style=for-the-badge)](./CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](#license)
+
+Trade trending Solana meme coins directly in `₹` INR via UPI with the 1-tap social discovery of **Fomo**, **Pump.fun** graduate feeds, and **DexScreener** telemetry. Zero seed phrases. Zero CEX withdrawal delays. 100% Section 194S compliant.
+
+![SolPe Demo Walkthrough](./public/demo-preview.gif)
+
+---
+
+## Why SolPe?
+
+Indian retail crypto traders face massive friction trying to trade on-chain Solana tokens—stuck between slow centralized exchanges, risky peer-to-peer transfers, and complex tax reporting. **SolPe** removes those bottlenecks cleanly:
+
+- **No CEX Withdrawal Freezes:** Trade straight into a non-custodial Solana wallet without waiting hours for exchange withdrawal queues or suspended SOL networks.
+- **Safer Than Informal P2P:** Replaces sketchy Telegram/P2P bank transfers (a top cause of Indian bank account freezes) with a signed UPI gateway webhook flow and a double-entry INR escrow ledger in PostgreSQL.
+- **Seedless Privy Onboarding:** Users sign in with Google, Email, or SMS OTP via `@privy-io/react-auth` to receive an embedded Solana wallet automatically—while power users can still connect Phantom, Solflare, or Backpack.
+- **Gasless Jupiter Ultra Swaps:** Routes trades through Jupiter Ultra (`/order` & `/execute`) with real-time slippage estimation, MEV protection, and sponsored gas so new users never get blocked by *"Insufficient SOL for gas"*.
+- **Helius On-Chain Rug Checks:** Queries Helius Solana RPC on every token detail page (`/token/[mint]`) to verify Mint Authority, Freeze Authority, Top-10 Holder concentration, and LP burn status before you ape.
+- **Automated 1% TDS Compliance (Section 194S):** Calculates and logs 1% VDA TDS and platform fees server-side in integer paise on every trade, aggregated by Indian Financial Year (`FY YYYY-YY`) for 1-click CSV tax exports.
+
+---
+
+## Roadmap & Good First Issues
+
+### v0.9 Core Foundation (Completed)
+- [x] Mobile-first Fomo × DexScreener discovery UI (*Trending*, *Pump.fun Graduates*, *Top Gainers*, *Live Social Trades*)
+- [x] Seedless Privy Solana embedded wallet onboarding + Phantom / Solflare / Backpack support
+- [x] UPI QR & GPay / PhonePe / Paytm intent ramp with HMAC-SHA256 webhook verification and idempotent INR ledger
+- [x] Jupiter Ultra gasless swap quoting & execution gated by fail-closed `SANDBOX_ONLY` mode
+- [x] Helius RPC Mint/Freeze authority & Top-10 holder safety audit on `/token/[mint]`
+- [x] Automated 1% VDA TDS (Section 194S) engine, `tax_reports` SQL view, CSV export, and PnL Flex Card PNG generator
+
+### Open Contributions (`Help Wanted`)
+- [ ] **Help Wanted:** Telegram & X (Twitter) live social trade alerts webhook bot for high-conviction platform buys
+- [ ] **Help Wanted:** ₹10,000 / ₹50,000 annual VDA TDS exemption threshold tracker per Indian Financial Year (`FY YYYY-YY`)
+- [ ] **Help Wanted:** Concurrent Supabase RPC webhook idempotency & load unit tests (extending `tests/upi-webhook.test.ts`)
+- [ ] **Help Wanted:** Mobile PWA manifest, install prompt, and UPI deep-link intent polish for iOS/Android browsers
 
 ---
 
@@ -79,3 +117,13 @@ npm run build
    - Connect your GitHub repository in Vercel.
    - Add all environment variables from `.env.example` to Vercel Project Settings.
    - Point Razorpay Webhooks (`payment.captured`) to `https://<your-domain>/api/webhooks/upi`.
+
+---
+
+## Contributing & License
+
+Contributions are warmly welcomed! See [CONTRIBUTING.md](./CONTRIBUTING.md) to boot SolPe locally in under 2 minutes with zero paid API keys.
+
+### License
+
+Released under the [MIT License](https://opensource.org/licenses/MIT).

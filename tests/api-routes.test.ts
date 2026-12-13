@@ -64,8 +64,29 @@ describe("Swap, Payment Order, and Portfolio API Routes", () => {
     expect(execRes.status).toBe(200);
     const execJson = await execRes.json();
     expect(execJson.trade.tdsDeductedInr).toBe(20);
-    // Fresh user starts with ₹10,000 sandbox balance -> ₹8,000 remaining
-    expect(execJson.newBalanceInr).toBe(8000);
+    // Fresh user starts with ₹25,000 sandbox balance -> ₹23,000 remaining
+    expect(execJson.newBalanceInr).toBe(23000);
+
+    // Execute SELL of half the position and confirm 1% TDS + INR credit
+    const sellExecReq = new NextRequest("http://localhost:3000/api/swap/execute", {
+      method: "POST",
+      body: JSON.stringify({
+        orderId: "jup_sbx_sell_half",
+        privyDid: PRIVY_DID,
+        walletAddress: WALLET,
+        tokenMint: WIF_MINT,
+        tokenSymbol: "WIF",
+        side: "SELL",
+        amountInr: 1000,
+        estimatedTokenAmount: Number((quote.estimatedTokenAmount / 2).toFixed(6)),
+      }),
+    });
+    const sellExecRes = await swapExecutePost(sellExecReq);
+    expect(sellExecRes.status).toBe(200);
+    const sellJson = await sellExecRes.json();
+    expect(sellJson.trade.tdsDeductedInr).toBe(10);
+    // ₹23,000 + (₹1,000 - ₹10 TDS - ₹5 fee = ₹985) = ₹23,985
+    expect(sellJson.newBalanceInr).toBe(23985);
 
     const portReq = new NextRequest(
       `http://localhost:3000/api/portfolio?privyDid=${encodeURIComponent(
@@ -75,9 +96,29 @@ describe("Swap, Payment Order, and Portfolio API Routes", () => {
     const portRes = await portfolioGet(portReq);
     expect(portRes.status).toBe(200);
     const portJson = await portRes.json();
-    expect(portJson.taxReport.totalTdsDeductedInr).toBe(20);
+    expect(portJson.taxReport.totalTdsDeductedInr).toBe(30);
     expect(portJson.holdings.length).toBe(1);
     expect(portJson.holdings[0].tokenSymbol).toBe("WIF");
+  });
+
+  it("rejects SELL when user does not hold enough tokens", async () => {
+    const sellReq = new NextRequest("http://localhost:3000/api/swap/execute", {
+      method: "POST",
+      body: JSON.stringify({
+        orderId: "jup_sbx_oversell",
+        privyDid: PRIVY_DID,
+        walletAddress: WALLET,
+        tokenMint: WIF_MINT,
+        tokenSymbol: "WIF",
+        side: "SELL",
+        amountInr: 1000,
+        estimatedTokenAmount: 10,
+      }),
+    });
+    const sellRes = await swapExecutePost(sellReq);
+    expect(sellRes.status).toBe(400);
+    const errJson = await sellRes.json();
+    expect(errJson.error).toContain("Insufficient WIF balance");
   });
 
   it("rejects swap execution exceeding available INR balance", async () => {

@@ -244,12 +244,12 @@ export async function ensureUser(params: {
   };
   store.users.set(params.privyDid, newUser);
 
-  // Seed ₹10,000 starter sandbox credit so fresh wallets can immediately test 1-tap swaps
+  // Seed ₹25,000 starter sandbox credit so fresh wallets can immediately test 1-tap swaps
   store.ledger.unshift({
     id: `led_${crypto.randomBytes(5).toString("hex")}`,
     userId: newUser.id,
     type: "deposit",
-    amountInr: 10000,
+    amountInr: 25000,
     gatewayRefId: `pay_sbx_welcome_${crypto.randomBytes(4).toString("hex")}`,
     status: "confirmed",
     metadata: { method: "sandbox_welcome_credit" },
@@ -335,6 +335,11 @@ export async function confirmUpiDeposit(params: {
   gatewayRefId: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ entry: InrLedgerEntry; idempotentReplay: boolean }> {
+  const paymentId =
+    typeof params.metadata?.paymentId === "string" && params.metadata.paymentId
+      ? params.metadata.paymentId
+      : null;
+
   const supabase = getSupabaseAdmin();
   if (supabase) {
     let resolvedUserId = params.userId;
@@ -346,22 +351,39 @@ export async function confirmUpiDeposit(params: {
         .maybeSingle();
       resolvedUserId = existingOrder?.user_id;
     }
-    if (!resolvedUserId) {
-      throw new Error("Unable to resolve user_id for UPI webhook credit");
-    }
 
-    const { data: existingConfirmed } = await supabase
+    const { data: existingByRef } = await supabase
       .from("inr_ledger")
       .select("*")
       .eq("gateway_ref_id", params.gatewayRefId)
       .eq("status", "confirmed")
       .maybeSingle();
 
-    if (existingConfirmed) {
+    if (existingByRef) {
       return {
-        entry: mapLedgerRow(existingConfirmed),
+        entry: mapLedgerRow(existingByRef),
         idempotentReplay: true,
       };
+    }
+
+    if (paymentId) {
+      const { data: existingByPaymentId } = await supabase
+        .from("inr_ledger")
+        .select("*")
+        .contains("metadata", { paymentId })
+        .eq("status", "confirmed")
+        .maybeSingle();
+
+      if (existingByPaymentId) {
+        return {
+          entry: mapLedgerRow(existingByPaymentId),
+          idempotentReplay: true,
+        };
+      }
+    }
+
+    if (!resolvedUserId) {
+      throw new Error("Unable to resolve user_id for UPI webhook credit");
     }
 
     const { data, error } = await supabase.rpc("credit_upi_deposit", {
@@ -378,7 +400,9 @@ export async function confirmUpiDeposit(params: {
 
   const store = getSandboxStore();
   const existing = store.ledger.find(
-    (l) => l.gatewayRefId === params.gatewayRefId
+    (l) =>
+      l.gatewayRefId === params.gatewayRefId ||
+      (paymentId !== null && l.metadata?.paymentId === paymentId)
   );
 
   const roundedAmount = Number(params.amountInr.toFixed(2));
@@ -511,6 +535,37 @@ export async function recordExecutedSwap(params: {
     throw new Error(
       `Insufficient INR balance (available ₹${balance.toFixed(2)}, required ₹${params.grossAmountInr.toFixed(2)})`
     );
+  }
+
+  if (params.side === "SELL") {
+    const supabaseCheck = getSupabaseAdmin();
+    let heldTokens = 0;
+    if (supabaseCheck) {
+      const { data: tokenTrades } = await supabaseCheck
+        .from("trades")
+        .select("side, token_amount")
+        .eq("user_id", params.user.id)
+        .eq("token_mint", params.tokenMint)
+        .eq("status", "confirmed");
+      for (const t of tokenTrades ?? []) {
+        heldTokens += t.side === "BUY" ? Number(t.token_amount) : -Number(t.token_amount);
+      }
+    } else {
+      for (const t of getSandboxStore().trades) {
+        if (
+          t.userId === params.user.id &&
+          t.tokenMint === params.tokenMint &&
+          t.status === "confirmed"
+        ) {
+          heldTokens += t.side === "BUY" ? t.tokenAmount : -t.tokenAmount;
+        }
+      }
+    }
+    if (heldTokens <= 0 || heldTokens * 1.001 < params.tokenAmount) {
+      throw new Error(
+        `Insufficient ${params.tokenSymbol} balance to sell (available ${Math.max(0, heldTokens).toFixed(4)} ${params.tokenSymbol})`
+      );
+    }
   }
 
   const netCreditInr = Number(

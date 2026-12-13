@@ -6,10 +6,14 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
-import { toSolanaWalletConnectors } from "@privy-io/react-auth/solana";
+import {
+  toSolanaWalletConnectors,
+  useCreateWallet,
+} from "@privy-io/react-auth/solana";
 import type { PortfolioResponse, TokenMarketData } from "@/types";
 import { Navbar } from "./Navbar";
 import { DepositWithdrawModal } from "./DepositWithdrawModal";
@@ -49,6 +53,7 @@ function SolPeShell({
   isPrivyLive,
   privyDid,
   walletAddress,
+  walletReady = true,
   displayName,
   authenticated,
   onSignIn,
@@ -58,6 +63,7 @@ function SolPeShell({
   isPrivyLive: boolean;
   privyDid: string;
   walletAddress: string;
+  walletReady?: boolean;
   displayName: string;
   authenticated: boolean;
   onSignIn: () => void;
@@ -71,6 +77,7 @@ function SolPeShell({
   const [tradeSide, setTradeSide] = useState<"BUY" | "SELL">("BUY");
 
   const refreshPortfolio = useCallback(async () => {
+    if (!walletReady) return;
     try {
       setLoadingPortfolio(true);
       const qs = new URLSearchParams({
@@ -85,7 +92,7 @@ function SolPeShell({
     } finally {
       setLoadingPortfolio(false);
     }
-  }, [privyDid, walletAddress]);
+  }, [privyDid, walletAddress, walletReady]);
 
   useEffect(() => {
     void refreshPortfolio();
@@ -160,25 +167,47 @@ function SolPeShell({
 
 function PrivyConnectedBridge({ children }: { children: React.ReactNode }) {
   const { ready, authenticated, user, login, logout } = usePrivy();
+  const { createWallet } = useCreateWallet();
+  const creatingWalletForUser = useRef<string | null>(null);
 
   const solanaWallet = user?.linkedAccounts?.find(
     (acc) => acc.type === "wallet" && acc.chainType === "solana"
   );
-  const walletAddress =
-    (solanaWallet && "address" in solanaWallet ? solanaWallet.address : null) ||
-    DEMO_WALLET;
+  const resolvedSolanaAddress =
+    solanaWallet && "address" in solanaWallet ? solanaWallet.address : null;
+
+  useEffect(() => {
+    if (!ready || !authenticated || !user?.id || resolvedSolanaAddress) {
+      return;
+    }
+    if (creatingWalletForUser.current === user.id) {
+      return;
+    }
+    creatingWalletForUser.current = user.id;
+    void createWallet().catch(() => {
+      creatingWalletForUser.current = null;
+    });
+  }, [ready, authenticated, user?.id, resolvedSolanaAddress, createWallet]);
+
+  const walletAddress = resolvedSolanaAddress || DEMO_WALLET;
+  const walletReady = !authenticated || Boolean(resolvedSolanaAddress);
   const privyDid = authenticated && user?.id ? user.id : DEMO_DID;
   const displayName =
     user?.google?.name ||
     user?.email?.address?.split("@")[0] ||
     user?.phone?.number ||
-    (authenticated ? `${walletAddress.slice(0, 4)}...${walletAddress.slice(-4)}` : "Aarav.sol");
+    (authenticated
+      ? resolvedSolanaAddress
+        ? `${resolvedSolanaAddress.slice(0, 4)}...${resolvedSolanaAddress.slice(-4)}`
+        : "Creating wallet..."
+      : "Aarav.sol");
 
   return (
     <SolPeShell
       isPrivyLive={ready}
       privyDid={privyDid}
       walletAddress={walletAddress}
+      walletReady={walletReady}
       displayName={displayName}
       authenticated={authenticated}
       onSignIn={() => login()}
@@ -190,7 +219,8 @@ function PrivyConnectedBridge({ children }: { children: React.ReactNode }) {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "";
+  const rawPrivyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "";
+  const privyAppId = rawPrivyAppId.startsWith("your_") ? "" : rawPrivyAppId;
   const [sandboxAuthed, setSandboxAuthed] = useState(true);
 
   const solanaConnectors = useMemo(

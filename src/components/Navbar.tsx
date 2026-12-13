@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   LogOut,
   Zap,
+  X,
 } from "lucide-react";
 import { useSolPe } from "./providers";
 import { formatInr, shortenAddress } from "@/lib/format";
@@ -31,7 +32,28 @@ export function Navbar() {
     openDepositModal,
   } = useSolPe();
 
-  const isSandboxOnly = process.env.NEXT_PUBLIC_SANDBOX_ONLY !== "false";
+  const isSandboxOnly =
+    !isPrivyLive || process.env.NEXT_PUBLIC_SANDBOX_ONLY !== "false";
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("solpe_sandbox_banner_dismissed") === "1") {
+        setBannerDismissed(true);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  function handleDismissBanner() {
+    setBannerDismissed(true);
+    try {
+      window.sessionStorage.setItem("solpe_sandbox_banner_dismissed", "1");
+    } catch {
+      // ignore storage access issues
+    }
+  }
 
   const navItems = [
     { href: "/", label: "Discover", icon: Flame },
@@ -41,6 +63,27 @@ export function Navbar() {
 
   return (
     <>
+      {isSandboxOnly && !bannerDismissed && (
+        <div className="border-b border-lime-400/20 bg-gradient-to-r from-lime-400/15 via-emerald-500/10 to-lime-400/15 px-4 py-2 text-xs text-lime-100">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <p className="font-medium leading-snug">
+              ⚡ Interactive Sandbox Mode — Pre-loaded with ₹25,000 Demo INR. Connect API keys in{" "}
+              <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[11px] text-lime-300">
+                .env.local
+              </code>{" "}
+              for live mainnet execution.
+            </p>
+            <button
+              type="button"
+              onClick={handleDismissBanner}
+              aria-label="Dismiss sandbox banner"
+              className="shrink-0 rounded-md p-1 text-lime-200/80 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#06080c]/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           {/* Brand */}
@@ -54,7 +97,7 @@ export function Navbar() {
                   <span className="text-lg font-extrabold tracking-tight text-white">
                     SolPe
                   </span>
-                  <span className="rounded-full border border-lime-400/30 bg-lime-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lime-300">
+                  <span className="hidden sm:inline-block rounded-full border border-lime-400/30 bg-lime-400/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lime-300">
                     UPI × SOL
                   </span>
                 </div>
@@ -159,7 +202,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={signIn}
-                className="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
+                className="shrink-0 whitespace-nowrap rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
               >
                 Sign In
               </button>

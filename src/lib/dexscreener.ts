@@ -359,74 +359,81 @@ export async function enrichSafetyWithHelius(
     return base;
   }
 
-  try {
+  const rpcCall = async <T>(method: string, params: unknown[]): Promise<T> => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-    const [mintRes, holdersRes] = await Promise.all([
-      fetch(rpcUrl, {
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const res = await fetch(rpcUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
           jsonrpc: "2.0",
-          id: "mint-info",
-          method: "getAccountInfo",
-          params: [mint, { encoding: "jsonParsed" }],
+          id: method,
+          method,
+          params,
         }),
-      }),
-      fetch(rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: "top-holders",
-          method: "getTokenLargestAccounts",
-          params: [mint],
-        }),
-      }),
-    ]);
-    clearTimeout(timer);
+      });
+      if (!res.ok) throw new Error(`Helius HTTP ${res.status}`);
+      return (await res.json()) as T;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-    const mintJson = (await mintRes.json()) as {
-      result?: {
-        value?: {
-          data?: {
-            parsed?: {
-              info?: {
-                mintAuthority?: string | null;
-                freezeAuthority?: string | null;
-                supply?: string;
+  try {
+    const [mintSettled, holdersSettled] = await Promise.allSettled([
+      rpcCall<{
+        result?: {
+          value?: {
+            data?: {
+              parsed?: {
+                info?: {
+                  mintAuthority?: string | null;
+                  freezeAuthority?: string | null;
+                  supply?: string;
+                };
               };
             };
           };
         };
-      };
-    };
+      }>("getAccountInfo", [mint, { encoding: "jsonParsed" }]),
+      rpcCall<{
+        result?: {
+          value?: Array<{ amount?: string }>;
+        };
+      }>("getTokenLargestAccounts", [mint]),
+    ]);
 
-    const holdersJson = (await holdersRes.json()) as {
-      result?: {
-        value?: Array<{ amount?: string }>;
-      };
-    };
+    const info =
+      mintSettled.status === "fulfilled"
+        ? mintSettled.value?.result?.value?.data?.parsed?.info
+        : undefined;
+    const holdersList =
+      holdersSettled.status === "fulfilled"
+        ? holdersSettled.value?.result?.value ?? []
+        : [];
 
-    const info = mintJson?.result?.value?.data?.parsed?.info;
     const supply = Number(info?.supply ?? 0);
-    const topSum = (holdersJson?.result?.value ?? [])
+    const topSum = holdersList
       .slice(0, 10)
       .reduce((acc, h) => acc + Number(h.amount ?? 0), 0);
 
-    const mintAuthorityRenounced = info ? info.mintAuthority === null : base.mintAuthorityRenounced;
+    const mintAuthorityRenounced = info
+      ? info.mintAuthority === null
+      : base.mintAuthorityRenounced;
     const freezeAuthorityRenounced = info
       ? info.freezeAuthority === null
       : base.freezeAuthorityRenounced;
     const topHoldersPercent =
-      supply > 0 ? Number(((topSum / supply) * 100).toFixed(2)) : base.topHoldersPercent;
+      supply > 0 && holdersList.length > 0
+        ? Number(((topSum / supply) * 100).toFixed(2))
+        : base.topHoldersPercent;
 
     const riskLabel: TokenSafetyMetrics["riskLabel"] =
       mintAuthorityRenounced && freezeAuthorityRenounced && topHoldersPercent < 25
         ? "LOW"
-        : mintAuthorityRenounced && topHoldersPercent < 40
+        : mintAuthorityRenounced && freezeAuthorityRenounced && topHoldersPercent < 45
         ? "MEDIUM"
         : "HIGH";
 

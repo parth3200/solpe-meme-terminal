@@ -1,13 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   calculateVdaTdsBreakdown,
   formatTdsStatementCsv,
   getIndianFinancialYear,
   hashPanNumber,
 } from "@/lib/tds";
+import {
+  ensureUser,
+  getPortfolioData,
+  recordExecutedSwap,
+  resetSandboxStoreForTests,
+} from "@/lib/store";
 import type { TradeRecord } from "@/types";
 
 describe("1% Indian VDA TDS Compliance Engine (Section 194S)", () => {
+  beforeEach(() => {
+    resetSandboxStoreForTests();
+  });
   it("calculates exact 1% TDS and 0.5% platform fee using paise rounding", () => {
     const res = calculateVdaTdsBreakdown({
       side: "BUY",
@@ -50,10 +59,87 @@ describe("1% Indian VDA TDS Compliance Engine (Section 194S)", () => {
     ).toThrow();
   });
 
-  it("computes Indian Financial Year correctly across March/April boundary", () => {
-    expect(getIndianFinancialYear("2026-03-31T18:00:00.000Z")).toBe("FY 2025-26");
+  it("computes Indian Financial Year correctly across March/April IST boundary", () => {
+    // 18:29 UTC on Mar 31 is 23:59 IST on Mar 31 (still previous FY)
+    expect(getIndianFinancialYear("2026-03-31T18:29:59.000Z")).toBe("FY 2025-26");
+    // 18:30 UTC on Mar 31 is 00:00 IST on Apr 1 (switches to new FY)
+    expect(getIndianFinancialYear("2026-03-31T18:30:00.000Z")).toBe("FY 2026-27");
     expect(getIndianFinancialYear("2026-04-01T00:00:00.000Z")).toBe("FY 2026-27");
     expect(getIndianFinancialYear("2026-12-12T11:30:00.000Z")).toBe("FY 2026-27");
+  });
+
+  it("reconciles TDS + fee + net investable INR to exact integer paise across edge amounts", () => {
+    const edgeAmounts = [50, 100.01, 333.33, 999.99, 1234.56, 50000, 500000];
+    for (const side of ["BUY", "SELL"] as const) {
+      for (const gross of edgeAmounts) {
+        const res = calculateVdaTdsBreakdown({
+          side,
+          grossAmountInr: gross,
+          usdToInrRate: 86.5,
+          tdsRateBps: 100,
+          platformFeeBps: 50,
+        });
+        const totalPaise =
+          Math.round(res.tdsDeductedInr * 100) +
+          Math.round(res.platformFeeInr * 100) +
+          Math.round(res.netInvestableInr * 100);
+        expect(totalPaise).toBe(Math.round(res.grossAmountInr * 100));
+      }
+    }
+  });
+
+  it("aggregates cumulative 1% TDS and volume into FY tax_reports across BUY and SELL", async () => {
+    const user = await ensureUser({
+      privyDid: "did:privy:tds_fy_agg_user",
+      walletAddress: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+    });
+
+    const buyBreakdown = calculateVdaTdsBreakdown({
+      side: "BUY",
+      grossAmountInr: 4000,
+    });
+    await recordExecutedSwap({
+      user,
+      tokenMint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      tokenSymbol: "WIF",
+      side: "BUY",
+      grossAmountInr: buyBreakdown.grossAmountInr,
+      tdsDeductedInr: buyBreakdown.tdsDeductedInr,
+      platformFeeInr: buyBreakdown.platformFeeInr,
+      netAmountUsdc: buyBreakdown.netAmountUsdc,
+      tokenAmount: 400,
+      executionPriceInr: 10,
+      txSignature: "sig_tds_buy_1",
+    });
+
+    const sellBreakdown = calculateVdaTdsBreakdown({
+      side: "SELL",
+      grossAmountInr: 1500,
+    });
+    await recordExecutedSwap({
+      user,
+      tokenMint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      tokenSymbol: "WIF",
+      side: "SELL",
+      grossAmountInr: sellBreakdown.grossAmountInr,
+      tdsDeductedInr: sellBreakdown.tdsDeductedInr,
+      platformFeeInr: sellBreakdown.platformFeeInr,
+      netAmountUsdc: sellBreakdown.netAmountUsdc,
+      tokenAmount: 150,
+      executionPriceInr: 10,
+      txSignature: "sig_tds_sell_1",
+    });
+
+    const portfolio = await getPortfolioData({
+      privyDid: user.privyDid,
+      walletAddress: user.walletAddress,
+    });
+
+    expect(portfolio.taxReport.financialYear).toBe(getIndianFinancialYear());
+    expect(portfolio.taxReport.totalTrades).toBe(2);
+    expect(portfolio.taxReport.totalGrossVolumeInr).toBe(5500);
+    expect(portfolio.taxReport.totalTdsDeductedInr).toBe(55); // ₹40 + ₹15
+    expect(portfolio.taxReport.totalPlatformFeeInr).toBe(27.5); // ₹20 + ₹7.50
   });
 
   it("validates and deterministically hashes PAN numbers", () => {

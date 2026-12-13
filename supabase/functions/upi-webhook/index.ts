@@ -71,9 +71,10 @@ Deno.serve(async (req: Request) => {
 
   const userId = paymentEntity?.notes?.user_id as string | undefined;
   const amountInr = Number(paymentEntity.amount ?? 0) / 100;
-  const gatewayRefId = String(paymentEntity.id ?? "");
+  const paymentId = String(paymentEntity.id ?? "");
+  const gatewayRefId = String(paymentEntity.order_id || paymentId);
 
-  if (!userId || !gatewayRefId || amountInr <= 0) {
+  if (!userId || !gatewayRefId || !paymentId || amountInr <= 0) {
     return new Response(JSON.stringify({ error: "Malformed payment payload" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -86,6 +87,7 @@ Deno.serve(async (req: Request) => {
     p_amount_inr: amountInr,
     p_gateway_ref_id: gatewayRefId,
     p_metadata: {
+      paymentId,
       method: paymentEntity.method ?? "upi",
       vpa: paymentEntity.vpa ?? null,
       event_id: event.event,
