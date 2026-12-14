@@ -12,6 +12,21 @@ export type LedgerEntryType =
 
 export type LedgerStatus = "pending" | "confirmed" | "failed" | "reversed";
 
+export interface WebacyRiskIssue {
+  tag: string;
+  severity: "critical" | "high" | "medium" | "low" | "info";
+  description: string;
+}
+
+export interface WebacyRiskProfile {
+  score: number;
+  level: "SAFE" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  isSanctioned: boolean;
+  source: "webacy" | "sandbox-heuristic";
+  issues: WebacyRiskIssue[];
+  checkedAt: string;
+}
+
 export interface TokenSafetyMetrics {
   mintAuthorityRenounced: boolean;
   freezeAuthorityRenounced: boolean;
@@ -19,6 +34,7 @@ export interface TokenSafetyMetrics {
   lpBurnedPercent: number;
   isPumpFunGraduate: boolean;
   riskLabel: "LOW" | "MEDIUM" | "HIGH";
+  webacy?: WebacyRiskProfile;
 }
 
 export interface TokenMarketData {

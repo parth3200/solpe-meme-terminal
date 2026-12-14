@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidSolanaMint } from "@/lib/dexscreener";
+import { isWebacyConfigured } from "@/lib/env";
 import { createJupiterUltraOrder } from "@/lib/jupiter";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { fetchWebacyRiskScore } from "@/lib/webacy";
 
 const orderSchema = z.object({
   tokenMint: z.string().refine(isValidSolanaMint, "Invalid Solana mint address"),
@@ -47,6 +49,19 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (isWebacyConfigured()) {
+      const walletRisk = await fetchWebacyRiskScore(parsed.data.takerWalletAddress);
+      if (walletRisk.isSanctioned) {
+        return NextResponse.json(
+          {
+            error:
+              "Wallet flagged by Webacy sanctions screening and blocked from trading.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const quote = await createJupiterUltraOrder({
       tokenMint: parsed.data.tokenMint,
       tokenSymbol: parsed.data.tokenSymbol,

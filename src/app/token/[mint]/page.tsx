@@ -233,11 +233,35 @@ export default function TokenDetailPage() {
             </div>
           </div>
 
-          {/* On-Chain Safety Audit Badges */}
-          <div className="rounded-2xl border border-white/10 bg-[#0c1017] p-5">
-            <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wider text-zinc-300">
-              Solana Token Safety Audit
-            </h2>
+          {/* On-Chain Safety Audit Badges (Helius RPC + Webacy Risk) */}
+          <div className="rounded-2xl border border-white/10 bg-[#0c1017] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-zinc-300">
+                Solana Token Safety Audit
+              </h2>
+              {token.safety.webacy && (
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                      token.safety.webacy.level === "SAFE" ||
+                      token.safety.webacy.level === "LOW"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : token.safety.webacy.level === "MEDIUM"
+                        ? "bg-amber-500/15 text-amber-300"
+                        : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    Webacy Risk: {token.safety.webacy.score}/100 ({token.safety.webacy.level})
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                    {token.safety.webacy.source === "webacy"
+                      ? "Webacy Live"
+                      : "Helius + Heuristic"}
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3">
                 {token.safety.mintAuthorityRenounced ? (
@@ -285,6 +309,29 @@ export default function TokenDetailPage() {
                 </div>
               </div>
             </div>
+
+            {token.safety.webacy && token.safety.webacy.issues.length > 0 && (
+              <div className="space-y-1.5 border-t border-white/10 pt-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  Detected Risk Flags
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {token.safety.webacy.issues.map((issue, idx) => (
+                    <span
+                      key={`${issue.tag}-${idx}`}
+                      title={issue.description}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                        issue.severity === "critical" || issue.severity === "high"
+                          ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                      }`}
+                    >
+                      {issue.tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

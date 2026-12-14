@@ -1,5 +1,6 @@
 import type { TokenMarketData, TokenSafetyMetrics } from "@/types";
 import { serverEnv } from "./env";
+import { fetchWebacyRiskScore } from "./webacy";
 
 const SOLANA_MINT_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -564,7 +565,20 @@ export async function fetchTokenByMint(
 
     if (solPairs.length > 0) {
       const best = solPairs[0];
-      best.safety = await enrichSafetyWithHelius(cleanMint, best.safety);
+      const heliusSafety = await enrichSafetyWithHelius(cleanMint, best.safety);
+      const webacy = await fetchWebacyRiskScore(cleanMint, heliusSafety);
+      const combinedRiskLabel: TokenSafetyMetrics["riskLabel"] =
+        webacy.isSanctioned || webacy.score >= 60
+          ? "HIGH"
+          : webacy.score >= 35 && heliusSafety.riskLabel === "LOW"
+          ? "MEDIUM"
+          : heliusSafety.riskLabel;
+
+      best.safety = {
+        ...heliusSafety,
+        riskLabel: combinedRiskLabel,
+        webacy,
+      };
       return { token: best, source: "dexscreener" };
     }
   } catch {
@@ -572,5 +586,18 @@ export async function fetchTokenByMint(
   }
 
   const fallback = FALLBACK_TOKENS.find((t) => t.mint === cleanMint) ?? null;
-  return { token: fallback, source: "fallback" };
+  if (fallback) {
+    const webacy = await fetchWebacyRiskScore(cleanMint, fallback.safety);
+    return {
+      token: {
+        ...fallback,
+        safety: {
+          ...fallback.safety,
+          webacy,
+        },
+      },
+      source: "fallback",
+    };
+  }
+  return { token: null, source: "fallback" };
 }

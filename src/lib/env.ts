@@ -32,6 +32,8 @@ export const serverEnv = {
 
   heliusRpcUrl: process.env.HELIUS_RPC_URL || "",
   birdeyeApiKey: process.env.BIRDEYE_API_KEY || "",
+  webacyApiKey: process.env.WEBACY_API_KEY || "",
+  webacyApiUrl: process.env.WEBACY_API_URL || "https://api.webacy.com",
   dexScreenerApiUrl:
     process.env.DEXSCREENER_API_URL || "https://api.dexscreener.com",
 
@@ -89,4 +91,8 @@ export function isJupiterConfigured(): boolean {
 
 export function isPrivyConfigured(): boolean {
   return isRealConfigValue(serverEnv.privyAppId);
+}
+
+export function isWebacyConfigured(): boolean {
+  return isRealConfigValue(serverEnv.webacyApiKey);
 }
