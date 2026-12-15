@@ -313,7 +313,7 @@ export default function TokenDetailPage() {
             {token.safety.webacy && token.safety.webacy.issues.length > 0 && (
               <div className="space-y-1.5 border-t border-white/10 pt-3">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                  Detected Risk Flags
+                  Webacy Signals &amp; Risk Flags
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {token.safety.webacy.issues.map((issue, idx) => (
@@ -323,7 +323,11 @@ export default function TokenDetailPage() {
                       className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                         issue.severity === "critical" || issue.severity === "high"
                           ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
-                          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                          : issue.severity === "medium"
+                          ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                          : issue.severity === "info"
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          : "border-white/15 bg-white/5 text-zinc-300"
                       }`}
                     >
                       {issue.tag}

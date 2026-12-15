@@ -156,6 +156,17 @@ export interface PortfolioHolding {
   unrealizedPnlPct: number;
 }
 
+export type TaxpayerCategory = "specified_individual_huf" | "general_trader";
+
+export interface VdaThresholdStatus {
+  category: TaxpayerCategory;
+  thresholdInr: number;
+  cumulativeVolumeInr: number;
+  remainingExemptInr: number;
+  utilizationPct: number;
+  thresholdCrossed: boolean;
+}
+
 export interface TaxReportSummary {
   financialYear: string;
   totalTrades: number;

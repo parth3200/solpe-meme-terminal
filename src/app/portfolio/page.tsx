@@ -16,6 +16,8 @@ import {
 import { useSolPe } from "@/components/providers";
 import { PnlFlexCardModal } from "@/components/PnlFlexCardModal";
 import { formatInr, formatPercent, timeAgo } from "@/lib/format";
+import { calculateVdaExemptionStatus } from "@/lib/tds";
+import type { TaxpayerCategory } from "@/types";
 
 export default function PortfolioPage() {
   const {
@@ -32,6 +34,9 @@ export default function PortfolioPage() {
   const [kycLoading, setKycLoading] = useState(false);
   const [kycError, setKycError] = useState<string | null>(null);
   const [kycMsg, setKycMsg] = useState<string | null>(null);
+  const [taxCategory, setTaxCategory] = useState<TaxpayerCategory>(
+    "specified_individual_huf"
+  );
 
   async function handleVerifyPan(e: React.FormEvent) {
     e.preventDefault();
@@ -80,6 +85,10 @@ export default function PortfolioPage() {
 
   const totalPnlInr =
     portfolio.totalUnrealizedPnlInr + portfolio.totalRealizedPnlInr;
+  const thresholdStatus = calculateVdaExemptionStatus(
+    portfolio.taxReport.totalGrossVolumeInr,
+    taxCategory
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-24 pt-6 sm:px-6">
@@ -178,7 +187,7 @@ export default function PortfolioPage() {
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-300">
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                Sec 194S • {portfolio.taxReport.financialYear}
+                Sec 194S / 393(1) • {portfolio.taxReport.financialYear}
               </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -202,6 +211,66 @@ export default function PortfolioPage() {
                 Across {portfolio.taxReport.totalTrades} confirmed trades (
                 {formatInr(portfolio.taxReport.totalGrossVolumeInr)} gross VDA volume)
               </div>
+            </div>
+
+            {/* Annual VDA TDS Exemption Threshold Tracker (₹50k / ₹10k) */}
+            <div className="mt-4 rounded-2xl border border-white/10 bg-[#07090e] p-3">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-zinc-300">
+                  FY Exemption Tracker
+                </span>
+                <div className="flex rounded-lg border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setTaxCategory("specified_individual_huf")}
+                    className={`rounded-md px-2 py-0.5 transition ${
+                      taxCategory === "specified_individual_huf"
+                        ? "bg-amber-400 text-zinc-950"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    ₹50k HUF/Ind
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaxCategory("general_trader")}
+                    className={`rounded-md px-2 py-0.5 transition ${
+                      taxCategory === "general_trader"
+                        ? "bg-amber-400 text-zinc-950"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    ₹10k Other
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    thresholdStatus.thresholdCrossed
+                      ? "bg-amber-400"
+                      : "bg-emerald-400"
+                  }`}
+                  style={{ width: `${thresholdStatus.utilizationPct}%` }}
+                />
+              </div>
+
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>
+                  {thresholdStatus.thresholdCrossed
+                    ? "Threshold crossed (1% TDS mandatory)"
+                    : `${formatInr(thresholdStatus.remainingExemptInr, 0)} left before cap`}
+                </span>
+                <span className="font-mono font-semibold text-zinc-300">
+                  {thresholdStatus.utilizationPct}%
+                </span>
+              </div>
+              {portfolio.user.kycStatus !== "verified" && (
+                <p className="mt-1.5 text-[10px] text-amber-300/80">
+                  Link PAN below to avoid statutory 20% higher TDS u/s 206AA.
+                </p>
+              )}
             </div>
           </div>
 

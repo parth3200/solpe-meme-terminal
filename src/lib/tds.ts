@@ -1,6 +1,17 @@
 import crypto from "node:crypto";
-import type { TdsBreakdown, TradeRecord, TradeSide } from "@/types";
+import type {
+  TaxpayerCategory,
+  TdsBreakdown,
+  TradeRecord,
+  TradeSide,
+  VdaThresholdStatus,
+} from "@/types";
 import { serverEnv } from "./env";
+
+export const VDA_TDS_THRESHOLDS_INR: Record<TaxpayerCategory, number> = {
+  specified_individual_huf: 50_000,
+  general_trader: 10_000,
+};
 
 export interface TdsCalculationInput {
   side: TradeSide;
@@ -42,8 +53,8 @@ export function calculateVdaTdsBreakdown(
 
   const tdsRuleNote =
     input.side === "SELL"
-      ? "1% TDS u/s 194S deducted on VDA disposal proceeds"
-      : "1% TDS u/s 194S withheld on on-chain USDC → Token VDA swap leg";
+      ? "1% TDS u/s 194S (Sec 393(1)) deducted on VDA disposal proceeds"
+      : "1% TDS u/s 194S (Sec 393(1)) withheld on on-chain USDC → Token VDA swap leg";
 
   return {
     side: input.side,
@@ -81,6 +92,32 @@ export function hashPanNumber(pan: string): string {
     .createHmac("sha256", serverEnv.panHashSalt)
     .update(normalized)
     .digest("hex");
+}
+
+export function calculateVdaExemptionStatus(
+  cumulativeVolumeInr: number,
+  category: TaxpayerCategory = "specified_individual_huf"
+): VdaThresholdStatus {
+  const safeVolume =
+    Number.isFinite(cumulativeVolumeInr) && cumulativeVolumeInr > 0
+      ? Math.round(cumulativeVolumeInr * 100) / 100
+      : 0;
+  const thresholdInr = VDA_TDS_THRESHOLDS_INR[category];
+  const remainingExemptInr = Number(
+    Math.max(0, thresholdInr - safeVolume).toFixed(2)
+  );
+  const utilizationPct = Number(
+    Math.min(100, (safeVolume / thresholdInr) * 100).toFixed(1)
+  );
+
+  return {
+    category,
+    thresholdInr,
+    cumulativeVolumeInr: safeVolume,
+    remainingExemptInr,
+    utilizationPct,
+    thresholdCrossed: safeVolume >= thresholdInr,
+  };
 }
 
 export function formatTdsStatementCsv(trades: TradeRecord[]): string {

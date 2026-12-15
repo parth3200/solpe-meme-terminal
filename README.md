@@ -32,11 +32,12 @@ Indian retail crypto traders face massive friction trying to trade on-chain Sola
 - [x] UPI QR & GPay / PhonePe / Paytm intent ramp with HMAC-SHA256 webhook verification and idempotent INR ledger
 - [x] Jupiter Ultra gasless swap quoting & execution gated by fail-closed `SANDBOX_ONLY` mode
 - [x] Helius RPC Mint/Freeze authority & Top-10 holder safety audit on `/token/[mint]`
-- [x] Automated 1% VDA TDS (Section 194S) engine, `tax_reports` SQL view, CSV export, and PnL Flex Card PNG generator
+- [x] Automated 1% VDA TDS (Section 194S / Sec 393(1)) engine, `tax_reports` SQL view, CSV export, and PnL Flex Card PNG generator
+- [x] Dual-layer Webacy + Helius on-chain Solana token & wallet risk scoring (`GET /addresses/{address}?chain=sol`)
+- [x] ₹10,000 / ₹50,000 annual VDA TDS exemption threshold tracker per Indian Financial Year (`FY YYYY-YY`)
 
 ### Open Contributions (`Help Wanted`)
 - [ ] **Help Wanted:** Telegram & X (Twitter) live social trade alerts webhook bot for high-conviction platform buys
-- [ ] **Help Wanted:** ₹10,000 / ₹50,000 annual VDA TDS exemption threshold tracker per Indian Financial Year (`FY YYYY-YY`)
 - [ ] **Help Wanted:** Concurrent Supabase RPC webhook idempotency & load unit tests (extending `tests/upi-webhook.test.ts`)
 - [ ] **Help Wanted:** Mobile PWA manifest, install prompt, and UPI deep-link intent polish for iOS/Android browsers
 

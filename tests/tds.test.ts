@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  calculateVdaExemptionStatus,
   calculateVdaTdsBreakdown,
   formatTdsStatementCsv,
   getIndianFinancialYear,
@@ -173,5 +174,28 @@ describe("1% Indian VDA TDS Compliance Engine (Section 194S)", () => {
     expect(csv).toContain("1% TDS Deducted (INR)");
     expect(csv).toContain("5000.00,50.00,25.00");
     expect(csv).toContain("FY 2026-27");
+  });
+
+  it("tracks ₹10,000 and ₹50,000 annual VDA TDS exemption thresholds per FY", () => {
+    const belowGeneral = calculateVdaExemptionStatus(4500, "general_trader");
+    expect(belowGeneral.thresholdInr).toBe(10000);
+    expect(belowGeneral.remainingExemptInr).toBe(5500);
+    expect(belowGeneral.utilizationPct).toBe(45);
+    expect(belowGeneral.thresholdCrossed).toBe(false);
+
+    const crossedGeneral = calculateVdaExemptionStatus(12000, "general_trader");
+    expect(crossedGeneral.remainingExemptInr).toBe(0);
+    expect(crossedGeneral.utilizationPct).toBe(100);
+    expect(crossedGeneral.thresholdCrossed).toBe(true);
+
+    const belowHuf = calculateVdaExemptionStatus(12000, "specified_individual_huf");
+    expect(belowHuf.thresholdInr).toBe(50000);
+    expect(belowHuf.remainingExemptInr).toBe(38000);
+    expect(belowHuf.utilizationPct).toBe(24);
+    expect(belowHuf.thresholdCrossed).toBe(false);
+
+    const negativeClamp = calculateVdaExemptionStatus(-200, "general_trader");
+    expect(negativeClamp.cumulativeVolumeInr).toBe(0);
+    expect(negativeClamp.remainingExemptInr).toBe(10000);
   });
 });
